@@ -1,5 +1,10 @@
 # Rex Mission Control Changelog
 
+## [Rex Projects and Rex Tabs] - {PR_MERGE_DATE}
+
+- Add Rex Projects: find a git repo in your projects folders and open a tab in its Rex session, creating the session if needed, on this Mac or another host.
+- Add Rex Tabs: every tab in every session, grouped by session, filtered by status or host, and updated live from `rex events`.
+
 ## [Initial Version] - 2026-12-03
 
 - Find, search, create, rename, open, and close Rex sessions.

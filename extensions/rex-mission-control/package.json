@@ -5,6 +5,9 @@
   "description": "Search and manage your Rex terminal sessions, monitor their activity and pilot your agents.",
   "icon": "icon.png",
   "author": "jasonshanks",
+  "contributors": [
+    "marckohlbrugge"
+  ],
   "categories": [
     "Developer Tools"
   ],
@@ -30,6 +33,64 @@
       "title": "Rex Activity",
       "description": "See current activity across Rex panes and jump to a pane",
       "mode": "view"
+    },
+    {
+      "name": "projects",
+      "title": "Rex Projects",
+      "description": "Find a project and open a new tab in its Rex session, creating the session if needed.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "command",
+          "title": "Command",
+          "description": "Typed into each new tab, such as claude or nvim. Leave empty for a plain shell.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "claude"
+        },
+        {
+          "name": "projectFolders",
+          "title": "Projects Folders",
+          "description": "Comma-separated folders whose git repos are your projects. Leave empty to use whichever of ~/Code, ~/Projects, ~/Developer, ~/dev, ~/src, ~/repos, ~/git, ~/GitHub, ~/Documents/GitHub and ~/workspace exist.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "~/Code, ~/Projects"
+        },
+        {
+          "name": "otherHosts",
+          "title": "Other Hosts",
+          "label": "Include projects on other Rex hosts",
+          "description": "Also list projects on the hosts in `rex hosts`, using the same folders there.",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        }
+      ]
+    },
+    {
+      "name": "tabs",
+      "title": "Rex Tabs",
+      "description": "Find a tab in any Rex session, on this Mac or another host, filtered by status such as Needs you or Working.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "command",
+          "title": "Command",
+          "description": "Typed into each new tab, such as claude or nvim. Leave empty for a plain shell.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "claude"
+        },
+        {
+          "name": "otherHosts",
+          "title": "Other Hosts",
+          "label": "Include tabs on other Rex hosts",
+          "description": "Also list the tabs on the hosts in `rex hosts`.",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        }
+      ]
     }
   ],
   "dependencies": {

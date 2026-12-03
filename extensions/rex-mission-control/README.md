@@ -49,6 +49,26 @@ Session tab process icons use a wide range of brand logos from Simple Icons. The
 - The info panel is hidden by default; toggle it with **Toggle Info Panel**. It shows status text and pane, process, and exit metadata.
 - Status icons distinguish Idle (brown mug), Working (green repeat), Done (blue check), Blocked (magenta disabled circle), and Error (red bug). A process icon appears first among the right-side accessories, before the status pill.
 
+### Rex Projects (Open a project in its session)
+
+Rex Projects lists the git repos in your projects folders. Choosing one opens a new tab in the project's Rex session, and creates the session first if there isn't one. Projects that already have a session are listed first.
+
+- **New Tab** (↵) opens a tab in the project and types your command into it, such as `claude` or `nvim`.
+- **Go to Session** (⌘↵) switches to the session without a new tab.
+- **New Shell Tab** (⌘T) opens a plain shell, when a command is set.
+
+Projects are folders with a `.git` directory directly inside your projects folders; git worktrees are left out. With no folders set, it uses whichever of `~/Code`, `~/Projects`, `~/Developer`, `~/dev`, `~/src`, `~/repos`, `~/git`, `~/GitHub`, `~/Documents/GitHub` and `~/workspace` exist. A project's session is the session named after the project, or else a session whose terminals are all inside the project's folder. Projects on your other Rex hosts are listed too, from the same folders on each machine, and open there.
+
+### Rex Tabs (Every tab, grouped by session)
+
+Rex Tabs lists every tab in every session, on this Mac and your other Rex hosts, with what its program is doing: Needs you, Working, Done or Error, as programs such as Claude Code report it to Rex. Filter by status or host from the dropdown. The list follows `rex events` and updates as tabs change.
+
+- **Go to Tab** (↵) switches Rex to the tab.
+- **New Tab** (⌘N) opens a tab in the same session and folder, with your command.
+- **Close Tab** (⌃X) closes it, after asking.
+
+Rex Projects and Rex Tabs each have their own preferences: the command typed into new tabs, and whether to include other hosts. To switch the Rex app to the tab automatically, turn on **Remote Control** in Rex's Settings › General. Without it the tab still opens, and the extension brings Rex to the front.
+
 ## Shortcuts
 
 Shortcuts are shown for macOS and Windows.
