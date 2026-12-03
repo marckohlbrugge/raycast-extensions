@@ -100,6 +100,13 @@ export default function Command() {
               icon={Icon.AppWindow}
               onAction={() => reveal(tabName(tab), () => goToTab(session, tab))}
             />
+            {tab.cwd && <Action.CopyToClipboard title="Copy Folder" content={tab.cwd} />}
+            <Action
+              title="Refresh"
+              icon={Icon.ArrowClockwise}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
+              onAction={revalidate}
+            />
             <Action
               title={run ? `New Tab with ${run}` : "New Tab in Session"}
               icon={Icon.Plus}
@@ -125,13 +132,6 @@ export default function Command() {
                   await showFailureToast(error, { title: "Couldn't close the tab" });
                 }
               }}
-            />
-            {tab.cwd && <Action.CopyToClipboard title="Copy Folder" content={tab.cwd} />}
-            <Action
-              title="Refresh"
-              icon={Icon.ArrowClockwise}
-              shortcut={Keyboard.Shortcut.Common.Refresh}
-              onAction={revalidate}
             />
           </ActionPanel>
         }

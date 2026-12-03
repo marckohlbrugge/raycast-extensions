@@ -52,11 +52,8 @@ const DEFAULT_ROOTS = [
   "workspace",
 ];
 
-// Rex Projects and Rex Tabs share the extension's Rex CLI Path; each has the rest as its own preferences
-type ScriptPreferences = Preferences & { projectFolders?: string; otherHosts?: boolean };
-
 export function rexPath() {
-  const { cliPath } = getPreferenceValues<ScriptPreferences>();
+  const { cliPath } = getPreferenceValues<Preferences.Projects | Preferences.Tabs>();
   const found = [cliPath, ...CANDIDATES].find((p): p is string => !!p && existsSync(p));
   if (!found)
     throw new Error(
@@ -86,7 +83,7 @@ async function script(host: string | undefined, name: string, args: object, clie
 
 // Folders as typed in the preferences, with ~ for home; the same names are used on other hosts
 function typedRoots() {
-  const { projectFolders } = getPreferenceValues<ScriptPreferences>();
+  const { projectFolders } = getPreferenceValues<Preferences.Projects>();
   return (projectFolders ?? "")
     .split(",")
     .map((s) => s.trim())
@@ -144,19 +141,30 @@ function scanLocal() {
   return projects.sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0));
 }
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+const exact = (s: string) => s.toLowerCase();
+const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const inside = (cwd: string, dir: string) => cwd === dir || cwd.startsWith(dir + "/");
 
-// A session named after the project, or else one named after no project whose terminals are all in it
+// A session named after the project (exactly, or else loosely), as long as no other project goes by
+// that name; or else one no project claimed by name whose terminals are all in the project's folder
 function withSessions(projects: Project[], sessions: Session[]) {
-  const names = new Set(projects.map((p) => slug(p.name)));
-  return projects.map((project) => ({
+  const named = (key: (s: string) => string) => {
+    const counts = new Map<string, number>();
+    projects.forEach((p) => counts.set(key(p.name), (counts.get(key(p.name)) ?? 0) + 1));
+    return (project: Project) =>
+      key(project.name) && counts.get(key(project.name)) === 1
+        ? sessions.find((s) => key(s.label) === key(project.name))
+        : undefined;
+  };
+  const byExact = named(exact);
+  const bySlug = named(slug);
+  const byName = projects.map((p) => byExact(p) ?? bySlug(p));
+  const claimed = new Set(byName.filter(Boolean));
+  return projects.map((project, i) => ({
     ...project,
     session:
-      sessions.find((s) => slug(s.label) === slug(project.name)) ??
-      sessions.find(
-        (s) => !names.has(slug(s.label)) && s.cwds.length > 0 && s.cwds.every((c) => inside(c, project.path)),
-      ),
+      byName[i] ??
+      sessions.find((s) => !claimed.has(s) && s.cwds.length > 0 && s.cwds.every((c) => inside(c, project.path))),
   }));
 }
 
@@ -193,7 +201,7 @@ function demo<T>(key: "projects" | "sessions"): T | undefined {
 export async function allProjects() {
   const sample = demo<Project[]>("projects");
   if (sample) return sample;
-  const { otherHosts } = getPreferenceValues<ScriptPreferences>();
+  const { otherHosts } = getPreferenceValues<Preferences.Projects | Preferences.Tabs>();
   // A host that is down, or can't be scanned, just adds nothing
   const remote = otherHosts ? await hosts().catch(() => [] as string[]) : [];
   const lists = await Promise.allSettled([hostProjects(), ...remote.map((h) => hostProjects(h))]);
@@ -201,18 +209,25 @@ export async function allProjects() {
   return lists.flatMap((l) => (l.status === "fulfilled" ? l.value : []));
 }
 
-type Client = { client_id: string; info?: { kind?: string; label?: string }; principal?: { transport?: string } };
+type Client = {
+  client_id: string;
+  info?: { kind?: string; label?: string };
+  principal?: { transport?: string };
+  connection_state?: string;
+};
 
-async function clients(host?: string) {
-  return (JSON.parse(await rex(host, ["client", "ls", "--json"])) as { clients: Client[] }).clients;
+// Connected Rex apps; a connection lost before Rex reconnected can linger in the list
+async function apps(host?: string) {
+  const { clients } = JSON.parse(await rex(host, ["client", "ls", "--json"])) as { clients: Client[] };
+  return clients.filter((c) => c.info?.kind === "app" && c.connection_state !== "lost");
 }
 
 // The Rex app on this Mac, as the host knows it. It goes by the same label on every host.
 async function thisMacsApp(host?: string) {
-  const local = (await clients()).find((c) => c.info?.kind === "app" && c.principal?.transport === "unix");
+  const local = (await apps()).find((c) => c.principal?.transport === "unix");
   if (!host || !local) return local?.client_id;
   const label = local.info?.label;
-  return (await clients(host)).find((c) => c.info?.kind === "app" && label && c.info?.label === label)?.client_id;
+  return (await apps(host)).find((c) => label && c.info?.label === label)?.client_id;
 }
 
 export async function openProject(project: Project, options: { command?: string; tab: boolean }) {
@@ -256,7 +271,7 @@ async function hostSessions(host?: string): Promise<RexSession[]> {
 export async function allSessions() {
   const sample = demo<RexSession[]>("sessions");
   if (sample) return sample;
-  const { otherHosts } = getPreferenceValues<ScriptPreferences>();
+  const { otherHosts } = getPreferenceValues<Preferences.Projects | Preferences.Tabs>();
   const remote = otherHosts ? await hosts().catch(() => [] as string[]) : [];
   const lists = await Promise.allSettled([hostSessions(), ...remote.map((h) => hostSessions(h))]);
   if (lists[0].status === "rejected") throw lists[0].reason;
@@ -270,12 +285,19 @@ const OWN_EVENTS = new Set(["client_joined", "client_left", "client_connected", 
 // returned function is called. A stream that ends (Rex quit, a host went away) restarts after a few
 // seconds and reports a change, since events may have been missed in between.
 export function watchSessions(hosts: string[], onChange: () => void) {
+  let rexBin: string;
+  try {
+    rexBin = rexPath();
+  } catch {
+    // Without the CLI the list shows why already
+    return () => undefined;
+  }
   let stopped = false;
   const children = new Set<ChildProcess>();
   const timers = new Set<NodeJS.Timeout>();
 
   const watch = (host?: string) => {
-    const child = spawn(rexPath(), ["--autostart=false", ...(host ? ["-S", host] : []), "events", "--all", "--json"], {
+    const child = spawn(rexBin, ["--autostart=false", ...(host ? ["-S", host] : []), "events", "--all", "--json"], {
       stdio: ["ignore", "pipe", "ignore"],
     });
     children.add(child);
